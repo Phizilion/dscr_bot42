@@ -21,12 +21,14 @@ class CommandContext:
     cleared_signals: list[int] = field(init=False)
     callsign_oct: int = field(init=False)
 
-    def __post_init__(self):
+    def parse_from_prefixed(self):
         prefix_len = len(self.bot.prefix)
         if self.req.channel == self.bot.channel:
             self.cleared_signals = self.req.signals.copy()
         elif len(self.req.signals) >= prefix_len and self.req.signals[:prefix_len] == self.bot.prefix:
             self.cleared_signals = self.req.signals[prefix_len:]
+        else:
+            raise ValueError("No valid prefix")
 
         self.callsign_oct = callsign_oct(self.req.callsign)
 
@@ -37,6 +39,11 @@ class BotCommand(ABC):
 
     @staticmethod
     def parse_command(ctx: CommandContext) -> BotCommand | None:
+        try:
+            ctx.parse_from_prefixed()
+        except ValueError:
+            return None
+
         for potential_cmd in ALL_COMMANDS:
             if cmd := potential_cmd._from_context(ctx):
                 return cmd
