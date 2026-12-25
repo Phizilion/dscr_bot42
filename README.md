@@ -1,4 +1,4 @@
-# Bot 42 for DCSR
+# Bot 42 for DSCR
 
 Bot function is to answer with word's definition by user's request
 

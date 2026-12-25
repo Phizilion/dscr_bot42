@@ -206,6 +206,7 @@ class DSCRClient:
                 self._handshaked.clear()
             raise
 
+    # todo: send queue
     async def send_message(self, signals):
         await self._handshaked.wait()
 
