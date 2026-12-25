@@ -35,7 +35,7 @@ class SetCallsignRequest(ClientRequest):
     SIGNIFIER = "S"
     callsign: int
     """ int [0, 4095]"""
-    # todo: is_reconnect
+    is_reconnect: bool = False
 
     def __post_init__(self):
         self._ensure_callsign_in_range()
@@ -43,7 +43,7 @@ class SetCallsignRequest(ClientRequest):
     def _payload_to_str(self) -> str:
         # todo: bad but for cases when callsign is overwritten. fixme
         self._ensure_callsign_in_range()
-        return str(self.callsign)
+        return str(self.callsign) +(",0" if self.is_reconnect else "")
 
     def _ensure_callsign_in_range(self):
         if not ( 0 <= self.callsign <= 0o7777):
