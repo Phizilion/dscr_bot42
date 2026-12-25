@@ -32,7 +32,7 @@ class Bot:
                         await self._process_new_message(req)
 
     async def _process_new_message(self, req: ReceivedMessageRequest):
-        logger.info(f" {req.transmit_number:03} : {req.callsign:04o} {req.raw_signals}")
+        logger.info(f"MSG #{req.transmit_number:03} {req.callsign:04o}: {req.raw_signals}")
 
         if self._is_self_callsign(req.callsign):
             return
