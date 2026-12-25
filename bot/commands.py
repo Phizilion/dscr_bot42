@@ -150,11 +150,11 @@ class CommandListOnlineCallsigns(BotCommand):
         return None
 
     def _get_unprefixed_reply(self) -> list[int]:
-        compiled_callsigns = self._compile_callsings(self.ctx.bot.client.online_callsigns)
+        compiled_callsigns = self._compile_callsigns(self.ctx.bot.client.online_callsigns)
         return [self.ctx.req.transmit_number, -2, -110, -521, -130, -4, *compiled_callsigns]
 
     @staticmethod
-    def _compile_callsings(callsigns: list[int]):
+    def _compile_callsigns(callsigns: list[int]):
         signals = []
         for callsign in callsigns:
             octed = callsign_oct(callsign)
