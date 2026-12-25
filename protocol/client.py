@@ -6,8 +6,10 @@ import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Self
 
+import websockets
 from websockets import ClientConnection
 from websockets.asyncio.client import connect
 
@@ -31,51 +33,65 @@ class DSCRClient:
             raise ValueError("callsigns list must be at least 1 item long")
 
         self.config = config
-        self.ws: ClientConnection | None = None
+        self._ws: ClientConnection | None = None
         self._in_use = False
+        self._ready = asyncio.Event()
         self._current_callsign: int | None = None
 
         self.online_callsigns: list[int] = []
         self.historic_messages: list[ReceivedMessageRequest] = []
 
+        self._disconnect_time: datetime | None = None
+        self._disconnect_callsign: int | None = None
+
     @property
     def current_callsign(self) -> int:
-        return self._require_current_callsign()
-
-    def _require_current_callsign(self) -> int:
         if self._current_callsign is None:
             raise RuntimeError("Client is not connected: callsign not set")
         return self._current_callsign
 
-    def _reset_current_callsign(self) -> None:
-        self._current_callsign = None
 
-    @asynccontextmanager
-    async def session(self) -> AsyncGenerator[Self]:
+    async def run(self):
         self._ensure_not_in_use()
         self._in_use = True
         try:
-            async with connect(self.config.ws_url) as ws:
-                self.ws = ws
-                await self._dscr_connection()
-                yield self
+            await self._run_ws()
         finally:
-            self._reset_in_use_state()
+            self._in_use = False
+            self._save_disconnect_state()
+
+    async def _run_ws(self):
+        async for ws in connect(self.config.ws_url):
+            self._ws = ws
+            try:
+                await self._dscr_handshake()
+                self._ready.set()
+                await ws.wait_closed()
+            except websockets.ConnectionClosed:
+                pass  # disconnect during handshake
+            finally:
+                self._save_disconnect_state()
+
+    def _save_disconnect_callsign_and_time(self):
+        self._disconnect_callsign = self._current_callsign
+        self._disconnect_time = datetime.now()
 
     def _ensure_not_in_use(self):
         if self._in_use:
             raise RuntimeError("Client already in use")
 
-    def _ensure_connected(self):
-        if not self._in_use or self._current_callsign is None:
-            raise RuntimeError("Client is not connected")
+    def _ensure_in_use(self):
+        if not self._in_use:
+            raise RuntimeError("Client is not in use. Use .run()")
+
+    def _save_disconnect_state(self):
+        self._ws = None
+        self._ready.clear()
+        self._save_disconnect_callsign_and_time()
+        self._current_callsign = None
 
 
-    def _reset_in_use_state(self):
-        self.ws = None
-        self._in_use = False
-
-    async def _dscr_connection(self):
+    async def _dscr_handshake(self):
         await self._occupy_first_free_callsign()
         await self._save_historic_messages()
 
@@ -89,11 +105,16 @@ class DSCRClient:
         raise CallsignAlreadyOccupiedError("All given callsigns occupied")
 
     async def _occupy_callsign(self, callsign: int):
-        await self.ws.send(SetCallsignRequest(callsign=callsign).to_str())
+        await self._send_request(SetCallsignRequest(callsign=callsign, is_reconnect=self._is_reconnect_attempt(callsign)))
         req = await self._get_next_req_from_server()
 
         self._process_set_callsign_response(req, callsign)
         self._current_callsign = callsign
+
+    def _is_reconnect_attempt(self, callsign: int):
+        if self._disconnect_time is None or self._disconnect_callsign is None:
+            return False
+        return callsign == self._disconnect_callsign and (datetime.now() - self._disconnect_time).seconds < 30
 
     @staticmethod
     def _process_set_callsign_response(request: ServerRequest, callsign: int) -> None:
@@ -109,20 +130,19 @@ class DSCRClient:
             raise RuntimeError("Unexpected request from server during connection")
 
     async def _save_historic_messages(self):
+        self.historic_messages.clear()
         historic_message_count = 10
         i = 0
         while i < historic_message_count:
             req = await self._get_next_req_from_server()
             if isinstance(req, ReceivedMessageRequest):
                 self.historic_messages.append(req)
-                i+=1
+                i += 1
             else:
                 self._process_new_req(req)
 
 
     async def event_live_stream(self) -> AsyncGenerator[ServerRequest]:
-        self._ensure_connected()
-
         while True:
             req = await self._get_next_req_from_server()
             self._process_new_req(req)
@@ -135,14 +155,22 @@ class DSCRClient:
             return
 
     async def _get_next_req_from_server(self) -> ServerRequest:
-        data = await self.ws.recv(decode=True)  # todo handle websockets.exceptions.ConnectionClosedError
+        self._ensure_in_use()
+        await self._ready.wait()
+
+        data = await self._ws.recv(decode=True)
         return ServerRequest.from_str(data)
 
-    async def send_message(self, signals):
-        self._ensure_connected()
+    async def _send_request(self, req):
+        self._ensure_in_use()
+        await self._ready.wait()
 
+        await self._ws.send(req.to_str())
+
+    async def send_message(self, signals):
         req = BroadcastMessageRequest(signals=signals)
-        await self.ws.send(req.to_str())
+        await self._send_request(req)
+
 
 
 async def main():
