@@ -33,10 +33,22 @@ class DSCRClient:
         self.config = config
         self.ws: ClientConnection | None = None
         self._in_use = False
-        self.current_callsign: int | None = None  # todo
+        self._current_callsign: int | None = None
 
         self.online_callsigns: list[int] = []
         self.historic_messages: list[ReceivedMessageRequest] = []
+
+    @property
+    def current_callsign(self) -> int:
+        return self._require_current_callsign()
+
+    def _require_current_callsign(self) -> int:
+        if self._current_callsign is None:
+            raise RuntimeError("Client is not connected: callsign not set")
+        return self._current_callsign
+
+    def _reset_current_callsign(self) -> None:
+        self._current_callsign = None
 
     @asynccontextmanager
     async def session(self) -> AsyncGenerator[Self]:
@@ -53,6 +65,11 @@ class DSCRClient:
     def _ensure_not_in_use(self):
         if self._in_use:
             raise RuntimeError("Client already in use")
+
+    def _ensure_connected(self):
+        if not self._in_use or self._current_callsign is None:
+            raise RuntimeError("Client is not connected")
+
 
     def _reset_in_use_state(self):
         self.ws = None
@@ -76,16 +93,17 @@ class DSCRClient:
         req = await self._get_next_req_from_server()
 
         self._process_set_callsign_response(req, callsign)
+        self._current_callsign = callsign
 
     @staticmethod
     def _process_set_callsign_response(request: ServerRequest, callsign: int) -> None:
-        if isinstance(request, CallsignOKRequest):
+        if isinstance(request, CallsignOKRequest) or isinstance(request, CallSignInUseRequest):
             if request.callsign != callsign:
                 raise RuntimeError("Received callsign does not match sent callsign")
+
+        if isinstance(request, CallsignOKRequest):
             return
         elif isinstance(request, CallSignInUseRequest):
-            if request.callsign != callsign:
-                raise RuntimeError("Received callsign does not match sent callsign")
             raise CallsignAlreadyOccupiedError()
         else:
             raise RuntimeError("Unexpected request from server during connection")
@@ -103,6 +121,8 @@ class DSCRClient:
 
 
     async def event_live_stream(self) -> AsyncGenerator[ServerRequest]:
+        self._ensure_connected()
+
         while True:
             req = await self._get_next_req_from_server()
             self._process_new_req(req)
@@ -119,6 +139,8 @@ class DSCRClient:
         return ServerRequest.from_str(data)
 
     async def send_message(self, signals):
+        self._ensure_connected()
+
         req = BroadcastMessageRequest(signals=signals)
         await self.ws.send(req.to_str())
 
