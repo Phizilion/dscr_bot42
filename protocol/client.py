@@ -35,7 +35,7 @@ class DSCRClient:
         self.config = config
         self._ws: ClientConnection | None = None
         self._in_use = False
-        self._ready = asyncio.Event()
+        self._handshaked = asyncio.Event()
         self._current_callsign: int | None = None
 
         self.online_callsigns: list[int] = []
@@ -50,6 +50,21 @@ class DSCRClient:
             raise RuntimeError("Client is not connected: callsign not set")
         return self._current_callsign
 
+    @asynccontextmanager
+    async def session(self) -> AsyncGenerator[Self]:
+        self._ensure_not_in_use()
+        self._in_use = True
+        try:
+            async with asyncio.TaskGroup() as group:
+                runner = group.create_task(self._run_ws())
+                await self._handshaked.wait()
+                try:
+                    yield self
+                finally:
+                    runner.cancel()
+        finally:
+            self._in_use = False
+
 
     async def run(self):
         self._ensure_not_in_use()
@@ -58,17 +73,16 @@ class DSCRClient:
             await self._run_ws()
         finally:
             self._in_use = False
-            self._save_disconnect_state()
+
 
     async def _run_ws(self):
         async for ws in connect(self.config.ws_url):
             self._ws = ws
             try:
-                await self._dscr_handshake()
-                self._ready.set()
+                await self._handshake()
                 await ws.wait_closed()
             except websockets.ConnectionClosed:
-                pass  # disconnect during handshake
+                pass  # disconnect during handshake, retry
             finally:
                 self._save_disconnect_state()
 
@@ -86,14 +100,16 @@ class DSCRClient:
 
     def _save_disconnect_state(self):
         self._ws = None
-        self._ready.clear()
+        self._handshaked.clear()
         self._save_disconnect_callsign_and_time()
         self._current_callsign = None
 
 
-    async def _dscr_handshake(self):
+    async def _handshake(self):
         await self._occupy_first_free_callsign()
-        await self._save_historic_messages()
+        await self._process_historic_messages()
+        self._handshaked.set()
+
 
     async def _occupy_first_free_callsign(self):
         for callsign in self.config.callsigns:
@@ -129,7 +145,7 @@ class DSCRClient:
         else:
             raise RuntimeError("Unexpected request from server during connection")
 
-    async def _save_historic_messages(self):
+    async def _process_historic_messages(self):
         self.historic_messages.clear()
         historic_message_count = 10
         i = 0
@@ -144,7 +160,11 @@ class DSCRClient:
 
     async def event_live_stream(self) -> AsyncGenerator[ServerRequest]:
         while True:
-            req = await self._get_next_req_from_server()
+            await self._handshaked.wait()
+            try:
+                req = await self._get_next_req_from_server()
+            except websockets.ConnectionClosed:
+                continue  # ok, let's go to next message
             self._process_new_req(req)
             yield req
 
@@ -156,18 +176,35 @@ class DSCRClient:
 
     async def _get_next_req_from_server(self) -> ServerRequest:
         self._ensure_in_use()
-        await self._ready.wait()
+        if self._ws is None:
+            raise RuntimeError("Wrong state, attempt of use _get_next_req_from_server without ws")
 
-        data = await self._ws.recv(decode=True)
+        ws = self._ws
+        try:
+            data = await self._ws.recv(decode=True)
+        except websockets.ConnectionClosed:
+            if self._ws is ws:  # prevent potential race. if object the same, reconnect didn't happen yet
+                self._handshaked.clear()
+            raise
         return ServerRequest.from_str(data)
 
     async def _send_request(self, req):
         self._ensure_in_use()
-        await self._ready.wait()
+        if self._ws is None:
+            raise RuntimeError("Wrong state, attempt of use _get_next_req_from_server without ws")
 
-        await self._ws.send(req.to_str())
+        ws = self._ws
+
+        try:
+            await self._ws.send(req.to_str())
+        except websockets.ConnectionClosed:
+            if self._ws is ws:  # prevent potential race. if object the same, reconnect didn't happen yet
+                self._handshaked.clear()
+            raise
 
     async def send_message(self, signals):
+        await self._handshaked.wait()
+
         req = BroadcastMessageRequest(signals=signals)
         await self._send_request(req)
 

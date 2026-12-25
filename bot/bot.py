@@ -4,6 +4,7 @@
 
 from dataclasses import dataclass
 
+import websockets
 from apm import Many, match
 
 from bot.definitions import DefinitionDictionary
@@ -29,7 +30,7 @@ class Bot:
 
     async def inf_process(self):
         async with self.client.session():
-            await self.client.send_message([-65535, self.channel, -258, 42, -100, -521, -119, -121])
+            await self._send_ignore_disconnect([-65535, self.channel, -258, 42, -100, -521, -119, -121])
 
             async for req in self.client.event_live_stream():
                 match req:
@@ -55,23 +56,29 @@ class Bot:
 
         match signals:
             case [-244, *tail] if tail in ([], [-85]):  # hello
-                await self.client.send_message([*answer_prefix, req.transmit_number, -2, -86, callsign_oct, -244, -85])
+                await self._send_ignore_disconnect([*answer_prefix, req.transmit_number, -2, -86, callsign_oct, -244, -85])
             case [42]:  # 42 confetti
-                await self.client.send_message([*answer_prefix, 42, -702])
+                await self._send_ignore_disconnect([*answer_prefix, 42, -702])
             case signals if m := match(signals, [Many(callsign_oct, at_most=1) >> "callsign", Many(-86, at_most=1) >> "at", Many(at_least=1, at_most=1) >> "word", -100, -124, Many(-2, at_most=2)]):
                 word = m["word"][0]
                 answer = self._get_answer_definition(req, word)
-                await self.client.send_message([*answer_prefix, *answer])
+                await self._send_ignore_disconnect([*answer_prefix, *answer])
             # case [word, -100, -124, *tail] if tail in ([], [-2], [-2, -2]):  # definitions!
             #     definition = self.defs.definitions.get(word)
             #     if definition:
-            #         await self.client.send_message([*answer_prefix, *definition])
+            #         await self._send([*answer_prefix, *definition])
             case [-110, -42]:
                 answer = self._get_answer_all_words(req)
-                await self.client.send_message([*answer_prefix, *answer])
+                await self._send_ignore_disconnect([*answer_prefix, *answer])
             case [-521, -130]:
                 compiled_callsigns = self._compile_callsign_list(self.client.online_callsigns)
-                await self.client.send_message([*answer_prefix, req.transmit_number, -2, -110, -521, -130, -4, *compiled_callsigns])
+                await self._send_ignore_disconnect([*answer_prefix, req.transmit_number, -2, -110, -521, -130, -4, *compiled_callsigns])
+
+    async def _send_ignore_disconnect(self, signals: list[int]) -> None:
+        try:
+            await self.client.send_message(signals)
+        except websockets.ConnectionClosed:
+            pass
 
 
     def _try_extract_command_else_none(self, req: ReceivedMessageRequest) -> BotCommand | None:
