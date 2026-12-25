@@ -94,8 +94,7 @@ class CommandAskDefinition(BotCommand):
         pattern = [Many(ctx.callsign_oct, at_most=1) >> "callsign", Many(-86, at_most=1) >> "at", Many(at_least=1, at_most=1) >> "word", -100, -124, Many(-2, at_most=2)]
         if m := match(ctx.cleared_signals, pattern):
             word = m["word"][0]
-            if word < 0:
-                return cls(ctx=ctx, word=word)
+            return cls(ctx=ctx, word=word)
         return None
 
     def _get_word_definition(self) -> list[int] | None:
