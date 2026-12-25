@@ -133,7 +133,7 @@ class DSCRClient:
 
         self._process_set_callsign_response(req, callsign)
         self._current_callsign = callsign
-        logger.info("Got callsign: %s", f"{callsign:4o}")
+        logger.info("Got callsign: %s", f"{callsign:04o}")
 
     def _is_reconnect_attempt(self, callsign: int):
         if self._disconnect_time is None or self._disconnect_callsign is None:
