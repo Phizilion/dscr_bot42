@@ -106,8 +106,10 @@ class DSCRClient:
 
 
     async def _handshake(self):
+        self._handshake_is_reconnect = False
         await self._occupy_first_free_callsign()
-        await self._process_historic_messages()
+        if not self._handshake_is_reconnect:  # dscr server does not send historic messages if it's reconnect
+            await self._process_historic_messages()
         self._handshaked.set()
 
 
@@ -121,7 +123,8 @@ class DSCRClient:
         raise CallsignAlreadyOccupiedError("All given callsigns occupied")
 
     async def _occupy_callsign(self, callsign: int):
-        await self._send_request(SetCallsignRequest(callsign=callsign, is_reconnect=self._is_reconnect_attempt(callsign)))
+        self._handshake_is_reconnect = self._is_reconnect_attempt(callsign)
+        await self._send_request(SetCallsignRequest(callsign=callsign, is_reconnect=self._handshake_is_reconnect))
         req = await self._get_next_req_from_server()
 
         self._process_set_callsign_response(req, callsign)
@@ -158,6 +161,7 @@ class DSCRClient:
                 self._process_new_req(req)
 
 
+    # todo: via queue realization
     async def event_live_stream(self) -> AsyncGenerator[ServerRequest]:
         while True:
             await self._handshaked.wait()
