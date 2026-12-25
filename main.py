@@ -1,6 +1,7 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
+import logging
 import os
 
 from dotenv import load_dotenv
@@ -14,6 +15,8 @@ from protocol.client import DSCRClient, DSCRConfig
 load_dotenv()
 
 async def main():
+    logging.basicConfig(level=logging.INFO)
+
     ws_url = os.getenv("DSCR_WS_URL")
     callsigns = os.getenv("DSCR_CALLSIGNS")
     defs_file_name = os.getenv("DSCR_DEFS_PATH")

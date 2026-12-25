@@ -1,7 +1,7 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
-import asyncio
+import logging
 from dataclasses import dataclass
 
 import websockets
@@ -11,6 +11,7 @@ from bot.definitions import DefinitionDictionary
 from protocol.client import DSCRClient
 from protocol.request import ReceivedMessageRequest
 
+logger = logging.getLogger("dscr_bot.bot")
 
 @dataclass
 class BotCommand:
@@ -38,7 +39,7 @@ class Bot:
                         await self._process_new_message(req)
 
     async def _process_new_message(self, req: ReceivedMessageRequest):
-        print(f" {req.transmit_number:03} : {req.callsign:04o} {req.raw_signals}")
+        logger.info(f" {req.transmit_number:03} : {req.callsign:04o} {req.raw_signals}")
 
         if self._is_self_callsign(req.callsign):
             return
@@ -78,7 +79,7 @@ class Bot:
         try:
             await self.client.send_message(signals)
         except websockets.ConnectionClosed:
-            pass
+            logger.warning("Message is not sent: %s", signals)
 
 
     def _try_extract_command_else_none(self, req: ReceivedMessageRequest) -> BotCommand | None:

@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import asyncio
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -15,6 +16,8 @@ from websockets.asyncio.client import connect
 
 from protocol.request import ServerRequest, SetCallsignRequest, CallsignOKRequest, CallSignInUseRequest, \
     ReceivedMessageRequest, BroadcastMessageRequest, CallSignsUpdateRequest, ReconnectOKRequest
+
+logger = logging.getLogger("dscr.client")
 
 
 @dataclass(frozen=True)
@@ -111,6 +114,7 @@ class DSCRClient:
         if not self._handshake_is_reconnect:  # dscr server does not send historic messages if it's reconnect
             await self._process_historic_messages()
         self._handshaked.set()
+        logger.debug("Successful handshake. Is reconnect: %s", self._handshake_is_reconnect)
 
 
     async def _occupy_first_free_callsign(self):
@@ -129,6 +133,7 @@ class DSCRClient:
 
         self._process_set_callsign_response(req, callsign)
         self._current_callsign = callsign
+        logger.info("Got callsign: %s", f"{callsign:4o}")
 
     def _is_reconnect_attempt(self, callsign: int):
         if self._disconnect_time is None or self._disconnect_callsign is None:
@@ -190,7 +195,10 @@ class DSCRClient:
             if self._ws is ws:  # prevent potential race. if object the same, reconnect didn't happen yet
                 self._handshaked.clear()
             raise
-        return ServerRequest.from_str(data)
+
+        req = ServerRequest.from_str(data)
+        logger.debug("Received str data: %s; Received req: %s", data, req)
+        return req
 
     async def _send_request(self, req):
         self._ensure_in_use()
@@ -200,7 +208,9 @@ class DSCRClient:
         ws = self._ws
 
         try:
-            await self._ws.send(req.to_str())
+            str_data = req.to_str()
+            logger.debug("To send req: %s; To send str data: %s", self, str_data)
+            await self._ws.send(str_data)
         except websockets.ConnectionClosed:
             if self._ws is ws:  # prevent potential race. if object the same, reconnect didn't happen yet
                 self._handshaked.clear()

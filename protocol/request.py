@@ -1,10 +1,12 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
-
+import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import ClassVar
+
+logger = logging.getLogger("dscr.request")
 
 class CallsignOutOfRange(ValueError):
     pass
@@ -26,9 +28,11 @@ class ClientRequest(Request, ABC):
     def to_str(self) -> str:
         payload_ws_data = self._payload_to_str()
         if len(payload_ws_data) > 0:
-            return self.SIGNIFIER + "," + payload_ws_data
+            str_data = self.SIGNIFIER + "," + payload_ws_data
         else:
-            return self.SIGNIFIER
+            str_data = self.SIGNIFIER
+        return str_data
+
 
 @dataclass()
 class SetCallsignRequest(ClientRequest):
@@ -74,7 +78,8 @@ class ServerRequest(Request, ABC):
         if specific_req is None:
             raise ValueError(f"Unknown signifier: {signifier}")
 
-        return specific_req._from_payload_str(payload)
+        obj = specific_req._from_payload_str(payload)
+        return obj
 
     @staticmethod
     def _parse_comma_separated_ints(data: str) -> list[int]:
