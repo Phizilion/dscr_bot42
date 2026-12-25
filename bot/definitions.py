@@ -13,15 +13,17 @@ class DefinitionDictionary:
     @classmethod
     def from_file(cls, filename: str) -> DefinitionDictionary:
         obj = cls()
-        def_dict_raw = cls.get_file_json(filename)
-
-        for key, value in def_dict_raw.items():
-            value = cls._convert_definition_to_int_list(value)
-            obj.definitions[int(key)] = value
+        def_dict_raw = cls._get_file_json(filename)
+        obj._read_from_json(def_dict_raw)
         return obj
 
+    def _read_from_json(self, data: dict):
+        for key, value in data.items():
+            value = self._convert_definition_to_int_list(value)
+            self.definitions[int(key)] = value
+
     @staticmethod
-    def get_file_json(filename: str):
+    def _get_file_json(filename: str) -> dict:
         with open(filename, "r") as f:
             file_content = f.read()
         return json.loads(file_content)
