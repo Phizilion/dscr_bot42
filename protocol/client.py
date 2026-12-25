@@ -14,7 +14,7 @@ from websockets import ClientConnection
 from websockets.asyncio.client import connect
 
 from protocol.request import ServerRequest, SetCallsignRequest, CallsignOKRequest, CallSignInUseRequest, \
-    ReceivedMessageRequest, BroadcastMessageRequest, CallSignsUpdateRequest
+    ReceivedMessageRequest, BroadcastMessageRequest, CallSignsUpdateRequest, ReconnectOKRequest
 
 
 @dataclass(frozen=True)
@@ -134,16 +134,16 @@ class DSCRClient:
 
     @staticmethod
     def _process_set_callsign_response(request: ServerRequest, callsign: int) -> None:
-        if isinstance(request, CallsignOKRequest) or isinstance(request, CallSignInUseRequest):
-            if request.callsign != callsign:
-                raise RuntimeError("Received callsign does not match sent callsign")
+        if isinstance(request, CallsignOKRequest | CallSignInUseRequest) and request.callsign != callsign:
+            raise RuntimeError("Received callsign does not match with sent callsign")
 
-        if isinstance(request, CallsignOKRequest):
-            return
-        elif isinstance(request, CallSignInUseRequest):
-            raise CallsignAlreadyOccupiedError()
-        else:
-            raise RuntimeError("Unexpected request from server during connection")
+        match request:
+            case CallsignOKRequest() | ReconnectOKRequest():
+                return  # success
+            case CallSignInUseRequest():
+                raise CallsignAlreadyOccupiedError()
+            case _:
+                raise RuntimeError("Unexpected request from server during connection")
 
     async def _process_historic_messages(self):
         self.historic_messages.clear()
