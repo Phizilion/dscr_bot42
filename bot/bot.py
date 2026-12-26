@@ -27,9 +27,13 @@ class Bot:
             await self._send_ignore_disconnect([-65535, self.channel, -258, 42, -100, -521, -119, -121])
 
             async for req in self.client.event_live_stream():
-                match req:
-                    case ReceivedMessageRequest():
-                        await self._process_new_message(req)
+                try:
+                    match req:
+                        case ReceivedMessageRequest():
+                            await self._process_new_message(req)
+                except Exception as e:
+                    # if error happened, do not kill entire bot
+                    logging.exception("error during event process", exc_info=e)
 
     async def _process_new_message(self, req: ReceivedMessageRequest):
         logger.info(f"MSG #{req.transmit_number:03} {req.callsign:04o}: {req.raw_signals}")
