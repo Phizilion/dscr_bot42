@@ -1,6 +1,7 @@
 import typing
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from random import shuffle
 from typing import Self, final
 
 from apm import match, Many
@@ -89,6 +90,22 @@ class Command42(BotCommand):
 
     def _get_unprefixed_reply(self) -> list[int]:
         return [42, -702]
+
+
+class CommandMeow(BotCommand):
+    @classmethod
+    def _from_context(cls, ctx: CommandContext) -> Self | None:
+        if all(map(lambda x: x in (-311, -310, -157519, -312, -256242, -122501), ctx.cleared_signals)):
+            return cls(ctx)
+        return None
+
+    def _get_unprefixed_reply(self) -> list[int]:
+        repeat = len(self.ctx.cleared_signals)
+        if repeat > 20:
+            repeat = 20
+        answer = self.ctx.cleared_signals.copy()
+        shuffle(answer)
+        return answer[:repeat]
 
 
 @dataclass
