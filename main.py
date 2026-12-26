@@ -3,7 +3,6 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 import logging
 import os
-from pprint import pprint
 
 from dotenv import load_dotenv
 
@@ -41,9 +40,6 @@ async def main():
             defs.export_from_asterclient_library(aster_client_library_filename, directory)
     if defs_filename:
         defs.export_from_file(defs_filename)
-
-    print(len(defs.definitions))
-    print(-533 in defs.definitions)
 
     bot = Bot(client, defs, channel=int(channel))
 

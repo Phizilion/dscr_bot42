@@ -127,7 +127,7 @@ class CommandAllDefinitions(BotCommand):
 
         ranges = self.ctx.bot.defs.get_all_ranges()
         compiled_ranges = self._compile_ranges_to_signals(ranges)
-        answer.extend([-258, 42, -110, -42, -2, -2, *compiled_ranges])
+        answer.extend([-258, 42, -110, -42, -2, -23, -4, len(self.ctx.bot.defs.definitions), -2, -2, *compiled_ranges])
 
         answer.extend([-2, -2])
 

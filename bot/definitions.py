@@ -36,9 +36,6 @@ class DefinitionDictionary:
     def _parse_definition_header(trx: list[int]) -> list[int]:
         defined_words = []
         for idx, signal in enumerate(trx):
-            if signal == -535:
-                pass
-
             if signal >= 0:  # non word in header, skip trx
                 defined_words = []
                 break
