@@ -190,5 +190,48 @@ class CommandListOnlineCallsigns(BotCommand):
         signals.pop()
         return signals
 
+@dataclass
+class CommandGameTransmit(BotCommand):
+    tx_num: int
+
+    @classmethod
+    def _from_context(cls, ctx: CommandContext) -> Self | None:
+        # [word, -100, -124, *tail] if tail in ([], [-2], [-2, -2])
+        pattern = [-44, 0, -43, Many(at_most=1) >> "tx_num"]
+        if ctx.bot.game_txs and (m := match(ctx.cleared_signals, pattern)):
+            tx_num = m["tx_num"][0]
+            return cls(ctx=ctx, tx_num=int(tx_num))
+        return None
+
+    def _get_tx(self) -> dict | None:
+        if self.ctx.bot.game_txs:
+            return self.ctx.bot.game_txs.get(str(self.tx_num), None)
+        return None
+
+    def _get_unprefixed_reply(self) -> list[int]:
+        answer = []
+        tx_info = self._get_tx()
+        if not tx_info:
+            return [self.ctx.req.transmit_number, -2, -124, -44, 0, -43]
+
+        tx_answers = [tx_info["answer"], *tx_info["alternative_answers"]]
+        tx_answers_compiled = self._compile_tx_answers(tx_answers)
+
+        tx = tx_info["transmit"]
+
+        answer.extend([self.ctx.req.transmit_number, -2])
+        answer.extend([-44, 0, -43, self.tx_num, -412, -100, *tx_answers_compiled, -2, -2])
+        answer.extend([-44, 0, -43, self.tx_num, -2, -2, *tx])
+        return answer
+
+    @staticmethod
+    def _compile_tx_answers(answers: list[list[int]]) -> list[int]:
+        compiled = []
+        for answer in answers:
+            compiled.extend([-14, *answer, -15, -77])
+        compiled.pop()
+
+        return compiled
+
 
 ALL_COMMANDS = BotCommand.__subclasses__()

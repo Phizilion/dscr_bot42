@@ -1,6 +1,7 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
+import json
 import logging
 import os
 
@@ -29,10 +30,15 @@ async def main():
     defs_filename = os.getenv("DSCR_DEFS_PATH")
     aster_client_library_filename = os.getenv("DSCR_ASTERCLIENT_LIBRARY_PATH")
     aster_client_library_directories = os.getenv("DSCR_ASTERCLIENT_LIBRARY_DIRS")
+    game_txs_filename = os.getenv("DSCR_GAME_TXS_PATH")
 
 
     config = DSCRConfig(ws_url, callsigns_dec)
     client = DSCRClient(config)
+    if game_txs_filename:
+        game_txs = json.loads(open(game_txs_filename).read())
+    else:
+        game_txs = None
 
     defs = DefinitionDictionary()
     if aster_client_library_filename and aster_client_library_directories:
@@ -41,7 +47,7 @@ async def main():
     if defs_filename:
         defs.export_from_file(defs_filename)
 
-    bot = Bot(client, defs, channel=int(channel))
+    bot = Bot(client, defs, channel=int(channel), game_txs=game_txs)
 
     await bot.inf_process()
 
