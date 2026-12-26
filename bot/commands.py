@@ -141,6 +141,10 @@ class CommandAllDefinitions(BotCommand):
     def _compile_ranges_to_signals(ranges: list[tuple[int, int]]) -> list[int]:
         signals = []
         for range in ranges:
+
+            if 5545 in range:
+                continue
+
             if range[0] == range[1]:
                 signals.extend([range[0], -3])
             else:

@@ -3,6 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 import logging
 import os
+from pprint import pprint
 
 from dotenv import load_dotenv
 
@@ -17,19 +18,33 @@ load_dotenv()
 async def main():
     logging.basicConfig(level=logging.INFO)
 
+    # todo function for config
     ws_url = os.getenv("DSCR_WS_URL")
     callsigns = os.getenv("DSCR_CALLSIGNS")
-    defs_file_name = os.getenv("DSCR_DEFS_PATH")
     channel = os.getenv("DSCR_CHANNEL")
 
-    if ws_url is None or callsigns is None or defs_file_name is None or channel is None:
+    if ws_url is None or callsigns is None or channel is None:
         raise ValueError("Wrong config")
-
     callsigns_dec = list(map(lambda x: int(x, base=8), callsigns.split(",")))
+
+    defs_filename = os.getenv("DSCR_DEFS_PATH")
+    aster_client_library_filename = os.getenv("DSCR_ASTERCLIENT_LIBRARY_PATH")
+    aster_client_library_directories = os.getenv("DSCR_ASTERCLIENT_LIBRARY_DIRS")
+
 
     config = DSCRConfig(ws_url, callsigns_dec)
     client = DSCRClient(config)
-    defs = DefinitionDictionary.from_file(defs_file_name)
+
+    defs = DefinitionDictionary()
+    if aster_client_library_filename and aster_client_library_directories:
+        for directory in aster_client_library_directories.split(","):
+            defs.export_from_asterclient_library(aster_client_library_filename, directory)
+    if defs_filename:
+        defs.export_from_file(defs_filename)
+
+    print(len(defs.definitions))
+    print(-533 in defs.definitions)
+
     bot = Bot(client, defs, channel=int(channel))
 
     await bot.inf_process()
