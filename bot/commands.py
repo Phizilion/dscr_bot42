@@ -19,17 +19,20 @@ def callsign_oct(callsign: int) -> int:
 class CommandContext:
     req: ReceivedMessageRequest
     bot: Bot
-    cleared_signals: list[int] = field(init=False)
+    cleared_signals: list[int] = field(init=False, default_factory=list)
     callsign_oct: int = field(init=False)
 
     def parse_from_prefixed(self):
-        prefix_len = len(self.bot.prefix)
         if self.req.channel == self.bot.channel:
             self.cleared_signals = self.req.signals.copy()
-        elif len(self.req.signals) >= prefix_len and self.req.signals[:prefix_len] == self.bot.prefix:
+
+        # prefix check and removal
+        prefix_len = len(self.bot.prefix)
+        if len(self.req.signals) >= prefix_len and self.req.signals[:prefix_len] == self.bot.prefix:
             self.cleared_signals = self.req.signals[prefix_len:]
-        else:
-            raise ValueError("No valid prefix")
+
+        if not self.cleared_signals:
+            raise ValueError("No valid channel or prefix")
 
         self.callsign_oct = callsign_oct(self.req.callsign)
 
