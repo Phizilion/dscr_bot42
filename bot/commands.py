@@ -1,3 +1,7 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 import typing
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -5,8 +9,7 @@ from random import shuffle
 from typing import Self, final
 
 from apm import match, Many
-from bot.transmits import Definition, GameTx, Tx
-from websockets.legacy.http import read_request
+from bot.transmits import Definition, GameTx
 
 if typing.TYPE_CHECKING:
     from bot.bot import Bot
