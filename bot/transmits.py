@@ -4,6 +4,14 @@
 
 import json
 from dataclasses import dataclass, field
+from typing import Iterable
+
+
+def get_all_ranges(iterable: Iterable[int], reverse: bool = False) -> list[tuple[int, int]]:
+    starts = sorted((n for n in iterable if n - 1 not in iterable), reverse=reverse)
+    ends = sorted((n for n in iterable if n + 1 not in iterable), reverse=reverse)
+
+    return list(zip(starts, ends))
 
 
 @dataclass
@@ -17,14 +25,50 @@ class Definition(Tx):
 
 @dataclass
 class GameTx(Tx):
+    number: int
     answers: list[list[int]]
 
 
-class TxDict[K, V: Tx](dict[K, V]):
-    pass
+@dataclass()
+class TxDict[K: int, V: Tx](dict[K, V]):
+    word_to_txs_index: dict[int, list[int]] = field(init=False, default_factory=dict)
+
+    @staticmethod
+    def _get_file_json(filename: str) -> dict:
+        with open(filename, "r") as f:
+            file_content = f.read()
+        return json.loads(file_content)
+
+    def _create_word_to_txs_index(self):
+        for i, tx in self.items():
+            tx_words = set(tx.signals)
+            for word in tx_words:
+                if word_txs := self.word_to_txs_index.get(word):
+                    word_txs.append(i)
+                else:
+                    self.word_to_txs_index[word] = [i]
+
+    # todo: just return data , not ranges ? let call side get ranges
+    def get_all_keys_ranges(self, reverse: bool = False) -> list[tuple[int, int]]:
+        return get_all_ranges(self.keys(), reverse=reverse)
+
+    def get_all_word_txs_ranges(self, word, reverse: bool = False) -> list[tuple[int, int]]:
+        return get_all_ranges(self.word_to_txs_index[word], reverse=reverse)
+
 
 class GameTxDict(TxDict[int, GameTx]):
-    pass
+    def parse_from_custom_json(self, filename: str):
+        def_dict_raw = self._get_file_json(filename)
+        self._read_from_custom_json(def_dict_raw)
+        self._create_word_to_txs_index()
+
+    def _read_from_custom_json(self, data: dict):
+        for key, value in data.items():
+            key = int(key)
+            signals = value["transmit"]
+            answers = [value["answer"], *value["alternative_answers"]]
+
+            self[key] = GameTx(signals=signals, answers=answers, number=key)
 
 
 @dataclass
@@ -37,7 +81,7 @@ class DefinitionDict(TxDict[int, Definition]):
     def _read_from_custom_json(self, data: dict):
         for key, value in data.items():
             value = self._convert_custom_def_to_signals(value)
-            self[int(key)] = Definition(signals=value, words=self._parse_definition_header(value))
+            self[int(key)] = Definition(signals=value, words=self._parse_definition_header(value)) # todo: make it same object if content is same
 
     @staticmethod
     def _convert_custom_def_to_signals(defi) -> list[int]:
@@ -82,15 +126,3 @@ class DefinitionDict(TxDict[int, Definition]):
                 break
         return defined_words
 
-    @staticmethod
-    def _get_file_json(filename: str) -> dict:
-        with open(filename, "r") as f:
-            file_content = f.read()
-        return json.loads(file_content)
-
-
-    def get_all_ranges(self) -> list[tuple[int, int]]:
-        starts = sorted((n for n in self if n - 1 not in self), reverse=True)
-        ends = sorted((n for n in self if n + 1 not in self), reverse=True)
-
-        return list(zip(ends, starts))

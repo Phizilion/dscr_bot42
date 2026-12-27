@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 import asyncio
 
 from bot.bot import Bot
-from bot.definitions import DefinitionDict
+from bot.transmits import DefinitionDict, GameTxDict
 from protocol.client import DSCRClient, DSCRConfig
 
 load_dotenv()
@@ -36,7 +36,8 @@ async def main():
     config = DSCRConfig(ws_url, callsigns_dec)
     client = DSCRClient(config)
     if game_txs_filename:
-        game_txs = json.loads(open(game_txs_filename).read())
+        game_txs = GameTxDict()
+        game_txs.parse_from_custom_json(game_txs_filename)
     else:
         game_txs = None
 

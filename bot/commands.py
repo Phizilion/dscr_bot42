@@ -5,7 +5,7 @@ from random import shuffle
 from typing import Self, final
 
 from apm import match, Many
-from bot.definitions import Definition
+from bot.transmits import Definition, GameTx, Tx
 from websockets.legacy.http import read_request
 
 if typing.TYPE_CHECKING:
@@ -151,25 +151,27 @@ class CommandAllDefinitions(BotCommand):
     def _get_unprefixed_reply(self) -> list[int]:
         answer = [self.ctx.req.transmit_number, -2]
 
-        ranges = self.ctx.bot.defs.get_all_ranges()
-        compiled_ranges = self._compile_ranges_to_signals(ranges)
+        ranges = self.ctx.bot.defs.get_all_keys_ranges(reverse=True)
+        compiled_ranges = self._compile_ranges_to_signals(ranges, reverse_every_range=True)
         answer.extend([-258, 42, -110, -42, -2, -23, -4, len(self.ctx.bot.defs), -2, -2, *compiled_ranges])
 
         answer.extend([-2, -2])
 
         abs_ranges = list(map(lambda x: (abs(x[0]), abs(x[1])), ranges))
-        compiled_abs_ranges = self._compile_ranges_to_signals(abs_ranges)
+        compiled_abs_ranges = self._compile_ranges_to_signals(abs_ranges, reverse_every_range=True)
         answer.extend([-258, 42, -110, -42, -2, -2, *compiled_abs_ranges])
 
         return answer
 
     @staticmethod
-    def _compile_ranges_to_signals(ranges: list[tuple[int, int]]) -> list[int]:
+    def _compile_ranges_to_signals(ranges: list[tuple[int, int]], reverse_every_range: bool = False) -> list[int]:
         signals = []
         for range in ranges:
-
             if 5545 in range:
                 continue
+
+            if reverse_every_range:
+                range = tuple(reversed(range))
 
             if range[0] == range[1]:
                 signals.extend([range[0], -3])
@@ -207,32 +209,26 @@ class CommandGameTransmit(BotCommand):
 
     @classmethod
     def _from_context(cls, ctx: CommandContext) -> Self | None:
-        # [word, -100, -124, *tail] if tail in ([], [-2], [-2, -2])
         pattern = [-44, 0, -43, Many(at_most=1) >> "tx_num"]
         if ctx.bot.game_txs and (m := match(ctx.cleared_signals, pattern)):
             tx_num = m["tx_num"][0]
             return cls(ctx=ctx, tx_num=int(tx_num))
         return None
 
-    def _get_tx(self) -> dict | None:
+    def _get_tx(self) -> GameTx | None:
         if self.ctx.bot.game_txs:
-            return self.ctx.bot.game_txs.get(str(self.tx_num), None)
+            return self.ctx.bot.game_txs.get(self.tx_num, None)
         return None
 
     def _get_unprefixed_reply(self) -> list[int]:
-        answer = []
-        tx_info = self._get_tx()
-        if not tx_info:
-            return [self.ctx.req.transmit_number, -2, -124, -44, 0, -43]
+        answer = [self.ctx.req.transmit_number, -2]
+        tx = self._get_tx()
+        if not tx:
+            return [*answer, -124, -44, 0, -43]
 
-        tx_answers = [tx_info["answer"], *tx_info["alternative_answers"]]
-        tx_answers_compiled = self._compile_tx_answers(tx_answers)
-
-        tx = tx_info["transmit"]
-
-        answer.extend([self.ctx.req.transmit_number, -2])
+        tx_answers_compiled = self._compile_tx_answers(tx.answers)
         answer.extend([-44, 0, -43, self.tx_num, -412, -100, *tx_answers_compiled, -2, -2])
-        answer.extend([-44, 0, -43, self.tx_num, -2, -2, *tx])
+        answer.extend([-44, 0, -43, self.tx_num, -2, -2, *tx.signals])
         return answer
 
     @staticmethod
@@ -243,6 +239,35 @@ class CommandGameTransmit(BotCommand):
         compiled.pop()
 
         return compiled
+
+@dataclass
+class CommandGameTransmitWordInfo(BotCommand):
+    word: int
+
+    @classmethod
+    def _from_context(cls, ctx: CommandContext) -> Self | None:
+        pattern = [-44, 0, -42, Many(at_most=1) >> "word"]
+        if ctx.bot.game_txs and (m := match(ctx.cleared_signals, pattern)):
+            word = m["word"][0]
+            return cls(ctx=ctx, word=int(word))
+        return None
+
+    def _get_word_txs_index(self) -> list[tuple[int, int]] | None:
+        if self.ctx.bot.game_txs:
+            return self.ctx.bot.game_txs.get_all_word_txs_ranges(self.word, reverse=False)
+        return None
+
+    def _get_unprefixed_reply(self) -> list[int]:
+        answer = [self.ctx.req.transmit_number, -2]
+        try:
+            ranges = self._get_word_txs_index()
+            assert ranges
+        except KeyError, AssertionError:
+            return [*answer, -124, -44, 0, -42]
+
+        ranges_compiled = CommandAllDefinitions._compile_ranges_to_signals(ranges)  # todo: move method to function, maybe as util
+        answer.extend([-44, 0, -2, -42, self.word, -169, -43, -14, *ranges_compiled, -15, -2, -2])
+        return answer
 
 
 ALL_COMMANDS = BotCommand.__subclasses__()
