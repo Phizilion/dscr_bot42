@@ -164,6 +164,8 @@ class CommandAllDefinitions(BotCommand):
 
             if range[0] == range[1]:
                 signals.extend([range[0], -3])
+            elif abs(range[0] - range[1]) == 1:
+                signals.extend([range[0], -3, range[1], -3])
             else:
                 signals.extend([-14, range[0], -25, range[1], -15, -3])
         signals.pop()  # remove last -3
