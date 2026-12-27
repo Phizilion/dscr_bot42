@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 import asyncio
 
 from bot.bot import Bot
-from bot.definitions import DefinitionDictionary
+from bot.definitions import DefinitionDict
 from protocol.client import DSCRClient, DSCRConfig
 
 load_dotenv()
@@ -40,12 +40,12 @@ async def main():
     else:
         game_txs = None
 
-    defs = DefinitionDictionary()
+    defs = DefinitionDict()
     if aster_client_library_filename and aster_client_library_directories:
         for directory in aster_client_library_directories.split(","):
             defs.export_from_asterclient_library(aster_client_library_filename, directory)
     if defs_filename:
-        defs.export_from_file(defs_filename)
+        defs.export_from_custom_file(defs_filename)
 
     bot = Bot(client, defs, channel=int(channel), game_txs=game_txs)
 

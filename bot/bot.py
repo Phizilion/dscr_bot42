@@ -6,7 +6,7 @@ import logging
 import websockets
 
 from bot.commands import BotCommand, CommandContext
-from bot.definitions import DefinitionDictionary
+from bot.definitions import DefinitionDict
 from protocol.client import DSCRClient
 from protocol.request import ReceivedMessageRequest
 
@@ -14,7 +14,7 @@ logger = logging.getLogger("dscr_bot.bot")
 
 
 class Bot:
-    def __init__(self, client: DSCRClient, defs: DefinitionDictionary, channel: int = 42, prefix: list[int] | None = None, game_txs: dict | None = None):
+    def __init__(self, client: DSCRClient, defs: DefinitionDict, channel: int = 42, prefix: list[int] | None = None, game_txs: dict | None = None):
         if prefix is None:
             prefix = [-258, 42, -2]
         self.client = client

@@ -7,30 +7,61 @@ from dataclasses import dataclass, field
 
 
 @dataclass
-class DefinitionDictionary:
-    definitions: dict[int, list[int]] = field(default_factory=dict)
+class Tx:
+    signals: list[int]
 
-    def export_from_file(self, filename: str) -> None:
+@dataclass
+class Definition(Tx):
+    words: list[int]
+    # todo: hidden
+
+@dataclass
+class GameTx(Tx):
+    answers: list[list[int]]
+
+
+class TxDict[K, V: Tx](dict[K, V]):
+    pass
+
+class GameTxDict(TxDict[int, GameTx]):
+    pass
+
+
+@dataclass
+class DefinitionDict(TxDict[int, Definition]):
+
+    def export_from_custom_file(self, filename: str) -> None:
         def_dict_raw = self._get_file_json(filename)
-        self._read_from_json(def_dict_raw)
+        self._read_from_custom_json(def_dict_raw)
+
+    def _read_from_custom_json(self, data: dict):
+        for key, value in data.items():
+            value = self._convert_custom_def_to_signals(value)
+            self[int(key)] = Definition(signals=value, words=self._parse_definition_header(value))
+
+    @staticmethod
+    def _convert_custom_def_to_signals(defi) -> list[int]:
+        if isinstance(defi, str):
+            defi2 = list(map(lambda x: int(x.removeprefix("|")), defi.split()))
+        elif isinstance(defi, list):
+            defi2 = list(map(lambda x: int(x), defi))
+        else:
+            raise ValueError("Unknown definition format")
+        return defi2
+
 
     def export_from_asterclient_library(self, filename: str, library_directory: str) -> None:
         aster_lib_json = self._get_file_json(filename)
         self._read_from_asterclient_json(aster_lib_json, library_directory)
 
 
-    def _read_from_json(self, data: dict):
-        for key, value in data.items():
-            value = self._convert_definition_to_int_list(value)
-            self.definitions[int(key)] = value
-
-    def _read_from_asterclient_json(self, data: dict, library_directory: str):
+    def _read_from_asterclient_json(self, data: dict, library_directory: str) -> None:
         defs_directory = data["root"]["folder"][library_directory]["trx"]
         for trx in defs_directory.values():
             trx = list(map(int, trx))
             defined_words = self._parse_definition_header(trx)
             for defined_word in defined_words:
-                self.definitions[defined_word] = trx
+                self[defined_word] = Definition(signals=trx, words=defined_words)
     
     @staticmethod
     def _parse_definition_header(trx: list[int]) -> list[int]:
@@ -57,21 +88,9 @@ class DefinitionDictionary:
             file_content = f.read()
         return json.loads(file_content)
 
-    @staticmethod
-    def _convert_definition_to_int_list(defi):
-        if isinstance(defi, str):
-            defi2 = list(map(lambda x: int(x.removeprefix("|")), defi.split()))
-        elif isinstance(defi, list):
-            defi2 = list(map(lambda x: int(x), defi))
-        else:
-            raise ValueError("Unknown definition format")
-        return defi2
-
 
     def get_all_ranges(self) -> list[tuple[int, int]]:
-        words = self.definitions
-
-        starts = sorted((n for n in words if n - 1 not in words), reverse=True)
-        ends = sorted((n for n in words if n + 1 not in words), reverse=True)
+        starts = sorted((n for n in self if n - 1 not in self), reverse=True)
+        ends = sorted((n for n in self if n + 1 not in self), reverse=True)
 
         return list(zip(ends, starts))

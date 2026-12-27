@@ -5,6 +5,8 @@ from random import shuffle
 from typing import Self, final
 
 from apm import match, Many
+from bot.definitions import Definition
+from websockets.legacy.http import read_request
 
 if typing.TYPE_CHECKING:
     from bot.bot import Bot
@@ -124,11 +126,15 @@ class CommandAskDefinition(BotCommand):
             return cls(ctx=ctx, word=word)
         return None
 
-    def _get_word_definition(self) -> list[int] | None:
-        return self.ctx.bot.defs.definitions.get(self.word)
+    def _get_word_definition_signals(self) -> list[int] | None:
+        tx: Definition | None = self.ctx.bot.defs.get(self.word)
+        if tx is not None and tx.signals:
+            return tx.signals
+        else:
+            return None
 
     def _get_unprefixed_reply(self) -> list[int]:
-        definition = self._get_word_definition()
+        definition = self._get_word_definition_signals()
         if definition:
             return [self.ctx.req.transmit_number, -2, -2, *definition]
         else:
@@ -147,7 +153,7 @@ class CommandAllDefinitions(BotCommand):
 
         ranges = self.ctx.bot.defs.get_all_ranges()
         compiled_ranges = self._compile_ranges_to_signals(ranges)
-        answer.extend([-258, 42, -110, -42, -2, -23, -4, len(self.ctx.bot.defs.definitions), -2, -2, *compiled_ranges])
+        answer.extend([-258, 42, -110, -42, -2, -23, -4, len(self.ctx.bot.defs), -2, -2, *compiled_ranges])
 
         answer.extend([-2, -2])
 
