@@ -22,6 +22,9 @@ class CommandContext:
     cleared_signals: list[int] = field(init=False, default_factory=list)
     callsign_oct: int = field(init=False)
 
+    def __post_init__(self):
+        self.callsign_oct = callsign_oct(self.req.callsign)
+
     def parse_from_prefixed(self):
         if self.req.channel == self.bot.channel:
             self.cleared_signals = self.req.signals.copy()
@@ -33,9 +36,6 @@ class CommandContext:
 
         if not self.cleared_signals:
             raise ValueError("No valid channel or prefix")
-
-        self.callsign_oct = callsign_oct(self.req.callsign)
-
 
 @dataclass
 class BotCommand(ABC):
