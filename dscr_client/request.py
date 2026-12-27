@@ -34,7 +34,7 @@ class ClientRequest(Request, ABC):
         return str_data
 
 
-@dataclass()
+@dataclass
 class SetCallsignRequest(ClientRequest):
     SIGNIFIER = "S"
     callsign: int

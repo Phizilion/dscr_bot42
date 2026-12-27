@@ -16,7 +16,7 @@ from dscr_client.client import DSCRClient, DSCRConfig
 load_dotenv()
 
 async def main():
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(level=logging.INFO, filename=".local/dscr_bot42.log")
 
     # todo function for config
     ws_url = os.getenv("DSCR_WS_URL")
