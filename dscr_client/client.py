@@ -14,7 +14,7 @@ import websockets
 from websockets import ClientConnection
 from websockets.asyncio.client import connect
 
-from protocol.request import ServerRequest, SetCallsignRequest, CallsignOKRequest, CallSignInUseRequest, \
+from dscr_client.request import ServerRequest, SetCallsignRequest, CallsignOKRequest, CallSignInUseRequest, \
     ReceivedMessageRequest, BroadcastMessageRequest, CallSignsUpdateRequest, ReconnectOKRequest
 
 logger = logging.getLogger("dscr.client")

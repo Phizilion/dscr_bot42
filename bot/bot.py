@@ -7,8 +7,8 @@ import websockets
 
 from bot.commands import BotCommand, CommandContext
 from bot.transmits import DefinitionDict, GameTxDict
-from protocol.client import DSCRClient
-from protocol.request import ReceivedMessageRequest
+from dscr_client.client import DSCRClient
+from dscr_client.request import ReceivedMessageRequest
 
 logger = logging.getLogger("dscr_bot.bot")
 

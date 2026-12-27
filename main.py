@@ -11,7 +11,7 @@ import asyncio
 
 from bot.bot import Bot
 from bot.transmits import DefinitionDict, GameTxDict
-from protocol.client import DSCRClient, DSCRConfig
+from dscr_client.client import DSCRClient, DSCRConfig
 
 load_dotenv()
 

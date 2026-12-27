@@ -10,7 +10,7 @@ from websockets.legacy.http import read_request
 
 if typing.TYPE_CHECKING:
     from bot.bot import Bot
-from protocol.request import ReceivedMessageRequest
+from dscr_client.request import ReceivedMessageRequest
 
 
 def callsign_oct(callsign: int) -> int:
