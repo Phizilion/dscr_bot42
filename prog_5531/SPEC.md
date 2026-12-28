@@ -33,4 +33,4 @@ Use (-14, num1, (-4 or -32 or -33), num2, -15). Can be used without -14, -15 ins
 Same as in TMFDS
 
 ## Conditions
-Use (-37 -14 condition -15 -36 -14 action -15), where condition is checked for being -27, and action performs if condition is -27
+Use (-37 -14 condition -15 -36 -14 action -15 -2 -2), where condition is checked for being -27, and action performs if condition is -27
