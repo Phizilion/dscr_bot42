@@ -6,7 +6,7 @@ import typing
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from random import shuffle
-from typing import Self, final
+from typing import Self, final, ClassVar
 
 from apm import match, Many
 from bot.transmits import Definition, GameTx
@@ -31,22 +31,28 @@ class CommandContext:
         self.callsign_oct = callsign_oct(self.req.callsign)
 
     def parse_from_prefixed(self):
+        is_command = False
+
         if self.req.channel == self.bot.channel:
             self.cleared_signals = self.req.signals.copy()
+            is_command = True
 
         # prefix check and removal
         for prefix in self.bot.prefixes:
             prefix_len = len(prefix)
             if len(self.req.signals) >= prefix_len and self.req.signals[:prefix_len] == prefix:
                 self.cleared_signals = self.req.signals[prefix_len:]
+                is_command = True
                 break
 
-        if not self.cleared_signals:
+        if not is_command:
             raise ValueError("No valid channel or prefix")
 
 @dataclass
 class BotCommand(ABC):
     ctx: CommandContext
+    help_signals: ClassVar[list[int]] = []
+
 
     @staticmethod
     def parse_command(ctx: CommandContext) -> BotCommand | None:
@@ -80,7 +86,27 @@ class BotCommand(ABC):
         return [-65535, self.ctx.req.channel] if self.ctx.req.channel else []
 
 
+class CommandHelp(BotCommand):
+    help_signals = [-110, -80]
+
+    @classmethod
+    def _from_context(cls, ctx: CommandContext) -> Self | None:
+        if ctx.cleared_signals in ([], [-328], [-80], [-110, -80]):
+            return cls(ctx)
+        return None
+
+    def _get_unprefixed_reply(self) -> list[int]:
+        answer = [self.ctx.req.transmit_number, -2, -258, 42, -110, -80, -2, -2]
+        for command in ALL_COMMANDS:
+            if command.help_signals:
+                answer.extend([*command.help_signals, -2, -2])
+
+        return answer
+
+
 class CommandHello(BotCommand):
+    help_signals = [-244]
+
     @classmethod
     def _from_context(cls, ctx: CommandContext) -> Self | None:
         if ctx.cleared_signals in ([-244], [-244, -85]):
@@ -92,6 +118,8 @@ class CommandHello(BotCommand):
 
 
 class Command42(BotCommand):
+    help_signals = [42]
+
     @classmethod
     def _from_context(cls, ctx: CommandContext) -> Self | None:
         if ctx.cleared_signals in ([42],):
@@ -103,6 +131,8 @@ class Command42(BotCommand):
 
 
 class CommandMeow(BotCommand):
+    help_signals = [-311, -77, -310, -77, -25]
+
     @classmethod
     def _from_context(cls, ctx: CommandContext) -> Self | None:
         if all(map(lambda x: x in (-311, -310, -157519, -312, -256242, -122501), ctx.cleared_signals)):
@@ -120,6 +150,7 @@ class CommandMeow(BotCommand):
 
 @dataclass
 class CommandAskDefinition(BotCommand):
+    help_signals = [-14, -42, -15, -100, -124]
     word: int
 
     @classmethod
@@ -147,6 +178,9 @@ class CommandAskDefinition(BotCommand):
 
 
 class CommandAllDefinitions(BotCommand):
+    help_signals = [-110, -42]
+
+
     @classmethod
     def _from_context(cls, ctx: CommandContext) -> Self | None:
         if ctx.cleared_signals in ([-110, -42],):
@@ -189,6 +223,9 @@ class CommandAllDefinitions(BotCommand):
 
 
 class CommandListOnlineCallsigns(BotCommand):
+    help_signals = [-521, -130]
+
+
     @classmethod
     def _from_context(cls, ctx: CommandContext) -> Self | None:
         if ctx.cleared_signals in ([-521, -130],):
@@ -210,11 +247,13 @@ class CommandListOnlineCallsigns(BotCommand):
 
 @dataclass
 class CommandGameTransmit(BotCommand):
+    help_signals = [-44, -43, -14, -43, -260, -15]
+
     tx_num: int
 
     @classmethod
     def _from_context(cls, ctx: CommandContext) -> Self | None:
-        pattern = [-44, 0, -43, Many(at_most=1) >> "tx_num"]
+        pattern = [-44, -43, Many(at_most=1) >> "tx_num"]
         if ctx.bot.game_txs and (m := match(ctx.cleared_signals, pattern)):
             tx_num = m["tx_num"][0]
             return cls(ctx=ctx, tx_num=int(tx_num))
@@ -247,11 +286,12 @@ class CommandGameTransmit(BotCommand):
 
 @dataclass
 class CommandGameTransmitWordInfo(BotCommand):
+    help_signals = [-44, -42, -14, -42, -15]
     word: int
 
     @classmethod
     def _from_context(cls, ctx: CommandContext) -> Self | None:
-        pattern = [-44, 0, -42, Many(at_most=1) >> "word"]
+        pattern = [-44, -42, Many(at_most=1) >> "word"]
         if ctx.bot.game_txs and (m := match(ctx.cleared_signals, pattern)):
             word = m["word"][0]
             return cls(ctx=ctx, word=int(word))
