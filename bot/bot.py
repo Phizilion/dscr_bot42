@@ -10,7 +10,7 @@ from bot.transmits import DefinitionDict, GameTxDict
 from dscr_client.client import DSCRClient
 from dscr_client.request import ReceivedMessageRequest
 
-logger = logging.getLogger("dscr_bot.bot")
+logger = logging.getLogger("bot42.bot")
 
 
 class Bot:

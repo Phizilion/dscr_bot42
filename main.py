@@ -4,6 +4,7 @@
 import json
 import logging
 import os
+import sys
 
 from dotenv import load_dotenv
 
@@ -15,8 +16,30 @@ from dscr_client.client import DSCRClient, DSCRConfig
 
 load_dotenv()
 
+
+def configure_logging():
+    dscr = logging.getLogger("dscr")
+    bot = logging.getLogger("bot42")
+
+    formatter = logging.Formatter("%(levelname)s [%(name)s] %(message)s")
+
+    console_handler = logging.StreamHandler(sys.stdout)
+
+    file_handler = logging.FileHandler(filename=".local/dscr_bot42.log")
+
+    for handler in console_handler, file_handler:
+        handler.setLevel(logging.INFO)
+        handler.setFormatter(formatter)
+
+    for logger in dscr, bot:
+        logger.setLevel(logging.INFO)
+        logger.addHandler(console_handler)
+        logger.addHandler(file_handler)
+
+
+
 async def main():
-    logging.basicConfig(level=logging.INFO, filename=".local/dscr_bot42.log")
+    configure_logging()
 
     # todo function for config
     ws_url = os.getenv("DSCR_WS_URL")
