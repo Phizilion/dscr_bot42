@@ -68,7 +68,6 @@ class DSCRClient:
         finally:
             self._in_use = False
 
-
     async def run(self):
         self._ensure_not_in_use()
         self._in_use = True
@@ -76,6 +75,24 @@ class DSCRClient:
             await self._run_ws()
         finally:
             self._in_use = False
+
+    # todo: via queue realization
+    async def event_live_stream(self) -> AsyncGenerator[ServerRequest]:
+        while True:
+            await self._handshaked.wait()
+            try:
+                req = await self._get_request()
+            except websockets.ConnectionClosed:
+                continue  # ok, let's go to next message
+            self._process_new_req(req)
+            yield req
+
+    # todo: send queue
+    async def send_message(self, signals):
+        await self._handshaked.wait()
+
+        req = BroadcastMessageRequest(signals=signals)
+        await self._send_request(req)
 
 
     async def _run_ws(self):
@@ -108,6 +125,47 @@ class DSCRClient:
         self._current_callsign = None
 
 
+    def _process_new_req(self, request: ServerRequest):
+        if isinstance(request, CallSignsUpdateRequest):
+            self.online_callsigns = request.callsigns
+            return
+
+    async def _get_request(self) -> ServerRequest:
+        self._ensure_in_use()
+        if self._ws is None:
+            raise RuntimeError("Wrong state, attempt of use _get_request without ws")
+
+        ws = self._ws
+        try:
+            data = await self._ws.recv(decode=True)
+            received_time = datetime.now()
+        except websockets.ConnectionClosed:
+            if self._ws is ws:  # prevent potential race. if object the same, reconnect didn't happen yet
+                self._handshaked.clear()
+            raise
+
+        req = ServerRequest.from_str(data)
+        req.received_time = received_time
+        logger.debug("Received str data: %s; Received req: %s", data, req)
+        return req
+
+    async def _send_request(self, req):
+        self._ensure_in_use()
+        if self._ws is None:
+            raise RuntimeError("Wrong state, attempt of use _send_request without ws")
+
+        ws = self._ws
+
+        try:
+            str_data = req.to_str()
+            logger.debug("To send req: %s; To send str data: %s", self, str_data)
+            await self._ws.send(str_data)
+        except websockets.ConnectionClosed:
+            if self._ws is ws:  # prevent potential race. if object the same, reconnect didn't happen yet
+                self._handshaked.clear()
+            raise
+
+    ### handshake ###
     async def _handshake(self):
         self._handshake_is_reconnect = False
         await self._occupy_first_free_callsign()
@@ -129,7 +187,7 @@ class DSCRClient:
     async def _occupy_callsign(self, callsign: int):
         self._handshake_is_reconnect = self._is_reconnect_attempt(callsign)
         await self._send_request(SetCallsignRequest(callsign=callsign, is_reconnect=self._handshake_is_reconnect))
-        req = await self._get_next_req_from_server()
+        req = await self._get_request()
 
         self._process_set_callsign_response(req, callsign)
         self._current_callsign = callsign
@@ -158,89 +216,9 @@ class DSCRClient:
         historic_message_count = 10
         i = 0
         while i < historic_message_count:
-            req = await self._get_next_req_from_server()
+            req = await self._get_request()
             if isinstance(req, ReceivedMessageRequest):
                 self.historic_messages.append(req)
                 i += 1
             else:
                 self._process_new_req(req)
-
-
-    # todo: via queue realization
-    async def event_live_stream(self) -> AsyncGenerator[ServerRequest]:
-        while True:
-            await self._handshaked.wait()
-            try:
-                req = await self._get_next_req_from_server()
-            except websockets.ConnectionClosed:
-                continue  # ok, let's go to next message
-            self._process_new_req(req)
-            yield req
-
-
-    def _process_new_req(self, request: ServerRequest):
-        if isinstance(request, CallSignsUpdateRequest):
-            self.online_callsigns = request.callsigns
-            return
-
-    async def _get_next_req_from_server(self) -> ServerRequest:
-        self._ensure_in_use()
-        if self._ws is None:
-            raise RuntimeError("Wrong state, attempt of use _get_next_req_from_server without ws")
-
-        ws = self._ws
-        try:
-            data = await self._ws.recv(decode=True)
-            received_time = datetime.now()
-        except websockets.ConnectionClosed:
-            if self._ws is ws:  # prevent potential race. if object the same, reconnect didn't happen yet
-                self._handshaked.clear()
-            raise
-
-        req = ServerRequest.from_str(data)
-        req.received_time = received_time
-        logger.debug("Received str data: %s; Received req: %s", data, req)
-        return req
-
-    async def _send_request(self, req):
-        self._ensure_in_use()
-        if self._ws is None:
-            raise RuntimeError("Wrong state, attempt of use _get_next_req_from_server without ws")
-
-        ws = self._ws
-
-        try:
-            str_data = req.to_str()
-            logger.debug("To send req: %s; To send str data: %s", self, str_data)
-            await self._ws.send(str_data)
-        except websockets.ConnectionClosed:
-            if self._ws is ws:  # prevent potential race. if object the same, reconnect didn't happen yet
-                self._handshaked.clear()
-            raise
-
-    # todo: send queue
-    async def send_message(self, signals):
-        await self._handshaked.wait()
-
-        req = BroadcastMessageRequest(signals=signals)
-        await self._send_request(req)
-
-
-
-async def main():
-    config = DSCRConfig("wss://dscr-relay.dixonary.co.uk", [int("42", base=8), int("4242", base=8), int("4200", base=8)])
-    client = DSCRClient(config)
-    async with client.session():
-        await client.send_message([-65535, 5545, -258, 42, -100, -521, -119, -121])
-        async for request in client.event_live_stream():
-            if isinstance(request, ReceivedMessageRequest):
-                print(f" {request.transmit_number:03} : {request.callsign:04o} {request.raw_signals}")
-                callsign_oct = int(f"{request.callsign:o}")
-                match request.raw_signals:
-                    case [-65535, 5545, -244]:
-                        await client.send_message([-65535, 5545, -86, callsign_oct, -244, -85])
-                    case [-65535, 5545, 42]:
-                        await client.send_message([-65535, 5545, 42, -702])
-
-if __name__ == "__main__":
-    asyncio.run(main())
