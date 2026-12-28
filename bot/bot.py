@@ -14,13 +14,13 @@ logger = logging.getLogger("dscr_bot.bot")
 
 
 class Bot:
-    def __init__(self, client: DSCRClient, defs: DefinitionDict, channel: int = 42, prefix: list[int] | None = None, game_txs: GameTxDict | None = None):
-        if prefix is None:
-            prefix = [-258, 42, -2]
+    def __init__(self, client: DSCRClient, defs: DefinitionDict, channel: int = 42, prefixes: list[list[int]] | None = None, game_txs: GameTxDict | None = None):
+        if prefixes is None:  # todo: maybe delete
+            prefixes = [[-258, 42, -2], [-4200]]
         self.client = client
         self.defs = defs
         self.channel = channel
-        self.prefix: list = prefix
+        self.prefixes: list[list[int]] = prefixes
         self.game_txs = game_txs
 
     async def inf_process(self):

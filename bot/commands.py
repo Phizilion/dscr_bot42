@@ -35,9 +35,11 @@ class CommandContext:
             self.cleared_signals = self.req.signals.copy()
 
         # prefix check and removal
-        prefix_len = len(self.bot.prefix)
-        if len(self.req.signals) >= prefix_len and self.req.signals[:prefix_len] == self.bot.prefix:
-            self.cleared_signals = self.req.signals[prefix_len:]
+        for prefix in self.bot.prefixes:
+            prefix_len = len(prefix)
+            if len(self.req.signals) >= prefix_len and self.req.signals[:prefix_len] == prefix:
+                self.cleared_signals = self.req.signals[prefix_len:]
+                break
 
         if not self.cleared_signals:
             raise ValueError("No valid channel or prefix")
