@@ -191,12 +191,14 @@ class DSCRClient:
         ws = self._ws
         try:
             data = await self._ws.recv(decode=True)
+            received_time = datetime.now()
         except websockets.ConnectionClosed:
             if self._ws is ws:  # prevent potential race. if object the same, reconnect didn't happen yet
                 self._handshaked.clear()
             raise
 
         req = ServerRequest.from_str(data)
+        req.received_time = received_time
         logger.debug("Received str data: %s; Received req: %s", data, req)
         return req
 

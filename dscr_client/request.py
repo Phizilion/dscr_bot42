@@ -4,6 +4,7 @@
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import ClassVar
 
 logger = logging.getLogger("dscr.request")
@@ -64,7 +65,10 @@ class BroadcastMessageRequest(ClientRequest):
 
 ### Server To Client messages ###
 
+@dataclass
 class ServerRequest(Request, ABC):
+    received_time: datetime = field(init=False)
+
     @classmethod
     @abstractmethod
     def _from_payload_str(cls, payload: str):
