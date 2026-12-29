@@ -60,7 +60,10 @@ class BroadcastMessageRequest(ClientRequest):
     signals: list[int]
 
     def _payload_to_str(self) -> str:
-        return ",".join(str(signal) for signal in self.signals)
+        if len(self.signals) > 3000:
+            return ",".join(str(signal) for signal in self.signals)
+        else:
+            raise ValueError("Max len of message exceeded")
 
 
 ### Server To Client messages ###
