@@ -24,7 +24,7 @@ def callsign_oct(callsign: int) -> int:
 class CommandContext:
     req: ReceivedMessageRequest
     bot: Bot
-    cleared_signals: list[int] = field(init=False, default_factory=list)
+    cleared_signals: list[int | float] = field(init=False, default_factory=list)
     callsign_oct: int = field(init=False)
 
     def __post_init__(self):
@@ -34,14 +34,14 @@ class CommandContext:
         is_command = False
 
         if self.req.channel == self.bot.channel:
-            self.cleared_signals = self.req.signals.copy()
+            self.cleared_signals = self.req.signals_num_with_prefix_zeros.copy()
             is_command = True
 
         # prefix check and removal
         for prefix in self.bot.prefixes:
             prefix_len = len(prefix)
-            if len(self.req.signals) >= prefix_len and self.req.signals[:prefix_len] == prefix:
-                self.cleared_signals = self.req.signals[prefix_len:]
+            if len(self.req.signals_num_with_prefix_zeros) >= prefix_len and self.req.signals_num_with_prefix_zeros[:prefix_len] == prefix:
+                self.cleared_signals = self.req.signals_num_with_prefix_zeros[prefix_len:]
                 is_command = True
                 break
 
@@ -143,7 +143,7 @@ class CommandMeow(BotCommand):
         repeat = len(self.ctx.cleared_signals)
         if repeat > 20:
             repeat = 20
-        answer = self.ctx.cleared_signals.copy()
+        answer = list(map(int, self.ctx.cleared_signals.copy()))
         shuffle(answer)
         return answer[:repeat]
 
