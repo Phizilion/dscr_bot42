@@ -166,8 +166,8 @@ class ReceivedMessageRequest(ServerRequest):
     def _save_num(self, num: list[int]):
         try:
             # todo: refactor and optimize, maybe one call
-            num_zeroes = self._parse_num(num)
-            num_no_zeroes = self._parse_num(num, prefix_zeros=True)
+            num_zeroes = self._parse_num(num, prefix_zeros=True)
+            num_no_zeroes = self._parse_num(num, prefix_zeros=False)
         except ValueError:
             # failed to parse num. add signals directly
             self._signals_num_with_prefix_zeros.extend(num)

@@ -71,7 +71,7 @@ async def main():
     if defs_filename:
         defs.export_from_custom_file(defs_filename)
 
-    bot = Bot(client, defs, channel=int(channel), game_txs=game_txs)
+    bot = Bot(client, defs, prefixes=[[-258, 42, -2], [-4200]], channel=int(channel), game_txs=game_txs)
 
     await bot.inf_process()
 

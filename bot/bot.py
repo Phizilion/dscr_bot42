@@ -14,9 +14,7 @@ logger = logging.getLogger("bot42.bot")
 
 
 class Bot:
-    def __init__(self, client: DSCRClient, defs: DefinitionDict, channel: int = 42, prefixes: list[list[int]] | None = None, game_txs: GameTxDict | None = None):
-        if prefixes is None:  # todo: maybe delete
-            prefixes = [[-258, 42, -2], [-4200]]
+    def __init__(self, client: DSCRClient, defs: DefinitionDict, prefixes: list[list[int]], channel: int, game_txs: GameTxDict | None = None):
         self.client = client
         self.defs = defs
         self.channel = channel
